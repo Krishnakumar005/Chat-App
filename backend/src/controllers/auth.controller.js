@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { generateToken } from "../lib/utils.js";
 import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
@@ -85,19 +87,57 @@ export const logout = (req, res) => {
   }
 };
 
+const uploadToCloudinary = (fileBuffer) => {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { resource_type: "image" },
+      (error, result) => {
+        if (error) return reject(error);
+        resolve(result);
+      }
+    );
+
+    stream.end(fileBuffer);
+  });
+};
+
+const saveImageLocally = (file) => {
+  const uploadDir = path.resolve("uploads", "profile-pics");
+  fs.mkdirSync(uploadDir, { recursive: true });
+
+  const extension = path.extname(file.originalname) || ".png";
+  const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`;
+  const filePath = path.join(uploadDir, filename);
+
+  fs.writeFileSync(filePath, file.buffer);
+
+  const relativePath = `/uploads/profile-pics/${filename}`;
+  return process.env.NODE_ENV === "production"
+    ? relativePath
+    : `http://localhost:${process.env.PORT || 5001}${relativePath}`;
+};
+
 export const updateProfile = async (req, res) => {
   try {
-    const { profilePic } = req.body;
     const userId = req.user._id;
 
-    if (!profilePic) {
+    if (!req.file) {
       return res.status(400).json({ message: "Profile pic is required" });
     }
 
-    const uploadResponse = await cloudinary.uploader.upload(profilePic);
+    let imageUrl;
+
+    try {
+      const uploadResponse = await uploadToCloudinary(req.file.buffer);
+      imageUrl = uploadResponse.secure_url;
+    } catch (cloudinaryError) {
+      console.log("Cloudinary upload failed, using local storage fallback:", cloudinaryError.message);
+      imageUrl = saveImageLocally(req.file);
+    }
+
     const updatedUser = await User.findByIdAndUpdate(
       userId,
-      { profilePic: uploadResponse.secure_url },
+      { profilePic: imageUrl },
       { new: true }
     );
 

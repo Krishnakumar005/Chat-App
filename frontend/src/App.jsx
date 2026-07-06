@@ -12,6 +12,8 @@ import { useEffect } from "react";
 import { Loader } from "lucide-react";
 import { Toaster } from "react-hot-toast";
 
+import yellowBg from './assets/yellow.jpg';
+
 const App = () => {
   const { authUser, checkAuth, isCheckingAuth } = useAuthStore();
 
@@ -31,7 +33,7 @@ const App = () => {
   }
 
   return (
-    <div className="bg-[url('./src/assets/yellow.jpg')] bg-contain ">
+    <div style={{ backgroundImage: `url(${yellowBg})` }} className="bg-contain ">
       <Navbar />
 
       <main className="pt-16">
